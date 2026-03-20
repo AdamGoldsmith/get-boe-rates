@@ -102,7 +102,7 @@ graph_ascii() {
       label = substr(label,1,8) first substr(label,9)
 
       # place last label at end (fixed position based on width*2 grid)
-      pos = 8 + (width * 2) - length(last)
+      pos = 18 + (width * 2) - length(last)
       if (pos < 1) pos = 1
 
       label = substr(label,1,pos) last
