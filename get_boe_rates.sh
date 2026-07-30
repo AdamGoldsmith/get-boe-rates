@@ -30,32 +30,50 @@ get_rates() {
   # Get BoE rates data
   # Usage: get_rates [<CSV>]
   # CSV: 0 = pretty output; 1 = CSV with header output
-  [[ ${1} -eq 1 ]] && printf "date,rate\n"
-  curl -s "${boe_url}?csv.x=yes&Datefrom=${from_date}&Dateto=${to_date}&SeriesCodes=IUDBEDR&CSV=TN&UsingCodes=Y&VPD=Y&VFD=N" | \
-  awk -F '"' -v all_dates="${all_dates:-0}" -v csv_format="${1}" '
-    BEGIN{
-     separator=": "
-     if (csv_format) {separator=","}
-    }
-    /"Date":/  {date = $4}
-    /"Value":/ {
-      if (all_dates || $4 != value) {
-        value = $4
-        print date separator value
+
+  [[ $1 -eq 1 ]] && printf "date,rate\n"
+
+  curl -fsS \
+    "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=${from_date}&Dateto=${to_date}&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N" |
+  awk -F, \
+    -v all_dates="${all_dates:-0}" \
+    -v csv_format="$1" '
+      BEGIN {
+        sep = csv_format ? "," : ": "
       }
-    }
-  '
+
+      # Skip header
+      NR == 1 { next }
+
+      {
+        date = $1
+        value = $2
+
+        # Remove quotes and CRs
+        gsub(/"/, "", date)
+        gsub(/"/, "", value)
+        sub(/\r$/, "", value)
+
+        if (all_dates || value != last_value) {
+          print date sep value
+          last_value = value
+        }
+      }
+    '
 }
 
 graph_ascii() {
   awk '
-    {
-      dates[NR] = $1
-      gsub(":", "", $2)
-      vals[NR] = $2
+    BEGIN {
+      FS=": "
+    }
 
-      if (NR == 1 || $2 < min) min = $2
-      if (NR == 1 || $2 > max) max = $2
+    {
+      dates[++n] = $1
+      vals[n] = $2 + 0
+
+      if (n == 1 || vals[n] < min) min = vals[n]
+      if (n == 1 || vals[n] > max) max = vals[n]
     }
 
     END {
@@ -91,8 +109,8 @@ graph_ascii() {
       for (i = 1; i <= width * 2; i++) line = line "-"
       print line
 
-      first = substr(dates[1],1,5) "-" substr(dates[1],7,4)
-      last  = substr(dates[width],1,5) "-" substr(dates[width],7,4)
+      first = dates[1]
+      last  = dates[n]
 
       # build a blank canvas that matches graph width EXACTLY
       label = "        "
