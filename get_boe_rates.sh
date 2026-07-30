@@ -71,61 +71,47 @@ graph_ascii() {
     {
       dates[++n] = $1
       vals[n] = $2 + 0
-
-      if (n == 1 || vals[n] < min) min = vals[n]
-      if (n == 1 || vals[n] > max) max = vals[n]
+      rates[vals[n]] = 1
     }
 
     END {
-      height = 10
-      width = NR
-
-      step = (max - min) / height
-      if (step == 0) step = 1
+      # Sort unique rates into ascending numeric order
+      num = asorti(rates, sorted, "@ind_num_asc")
 
       print "ASCII Graph"
       print ""
 
-      # Y-axis + plot
-      for (i = height; i >= 0; i--) {
-        threshold = min + step * i
-        line = sprintf("%6.2f | ", threshold)
+      # Print highest rate first
+      for (i = num; i >= 1; i--) {
+        rate = sorted[i]
 
-        for (j = 1; j <= width; j++) {
-          val = vals[j]
+        printf "%6.2f | ", rate
 
-          # plot point if close to this band
-          if (val >= threshold && val < threshold + step) {
-            line = line "* "
-          } else {
-            line = line "  "
-          }
+        for (j = 1; j <= n; j++) {
+          if (vals[j] == rate)
+            printf "* "
+          else
+            printf "  "
         }
-        print line
+        print ""
       }
 
-      # X-axis line
-      line = "       +"
-      for (i = 1; i <= width * 2; i++) line = line "-"
-      print line
+      # X-axis
+      printf "       +"
+      for (i = 1; i <= n * 2; i++) printf "-"
+      print ""
 
+      # Date labels
       first = dates[1]
       last  = dates[n]
 
-      # build a blank canvas that matches graph width EXACTLY
-      label = "        "
-      for (i = 1; i <= width * 2; i++) label = label " "
+      width = n * 2
+      pad = width - length(first) - length(last)
+      if (pad < 1) pad = 1
 
-      # place first label at start (fixed position)
-      label = substr(label,1,8) first substr(label,9)
-
-      # place last label at end (fixed position based on width*2 grid)
-      pos = 18 + (width * 2) - length(last)
-      if (pos < 1) pos = 1
-
-      label = substr(label,1,pos) last
-
-      print label
+      printf "        %s", first
+      while (pad--) printf " "
+      print last
     }
   '
 }
